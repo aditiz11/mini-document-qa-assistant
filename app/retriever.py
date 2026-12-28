@@ -1,19 +1,49 @@
+from pathlib import Path
+
 import faiss
 import numpy as np
 from sentence_transformers import SentenceTransformer
+from huggingface_hub.constants import HF_HUB_CACHE
 
-MODEL_NAME = "sentence-transformer/all-MiniLM-L6-v2"
+MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 model = None
+
 
 def get_model():
     global model
 
     if model is None:
+        cache_path = (
+            Path(HF_HUB_CACHE)
+            / f"models--{MODEL_NAME.replace('/', '--')}"
+            / "snapshots"
+        )
+
+        snapshots = (
+            [path for path in cache_path.iterdir() if path.is_dir()]
+            if cache_path.exists()
+            else []
+        )
+
+        if not snapshots:
+            raise RuntimeError(
+                f"Embedding model '{MODEL_NAME}' was not found "
+                "in the local Hugging Face cache. "
+                "Download the model before running the application."
+            )
+
+        model_path = max(
+            snapshots,
+            key=lambda path: path.stat().st_mtime
+        )
+
         model = SentenceTransformer(
-            MODEL_NAME,
+            str(model_path),
             local_files_only=True
         )
+
     return model
+
 
 def create_index(chunks):
     if not chunks:
@@ -29,12 +59,13 @@ def create_index(chunks):
 
     return index
 
+
 def retrieve_chunks(query, chunks, index, top_k=3):
     if not isinstance(query, str) or not query.strip():
         raise ValueError("Search query cannot be empty.")
 
-    if top_k <= 0:
-        raise ValueError("top_k must be greater than zero.")
+    if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k <= 0:
+        raise ValueError("top_k must be an integer greater than zero.")
 
     query_embedding = get_model().encode([query])
     query_embedding = np.array(query_embedding, dtype="float32")

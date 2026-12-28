@@ -4,7 +4,7 @@ from groq import Groq
 
 load_dotenv()
 
-MODEL_NAME = "openai/gpt-oss-20b"
+MODEL_NAME = "qwen/qwen3.8-27b"
 
 def generate_answer(question, context, client=None):
     if not isinstance(question, str) or not question.strip():
@@ -23,7 +23,7 @@ def generate_answer(question, context, client=None):
 
     response = client.chat.completions.create(
         model = MODEL_NAME,
-        message=[
+        messages=[
             {
                 "role":"system",
                 "content":(
